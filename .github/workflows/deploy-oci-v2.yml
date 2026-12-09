@@ -1,0 +1,252 @@
+name: Deploy OCI v2 (GHCR + ARM64 + Trivy)
+
+# Fluxo: build ARM64 + Trivy + GHCR (job build, sem deploy) -> staging -> producao.
+# Dois ambientes na mesma OCI: batuara-stg (portas 31xx) e batuara-net (portas 30xx),
+# cada um com chave SSH restrita ao seu oci-deploy-wrapper.
+
+on:
+  workflow_run:
+    workflows: ["CI - Build & Validate"]
+    types: [completed]
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      confirmation_value:
+        description: 'Digite YES para confirmar o deploy na OCI (ignorado em dry_run)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Apenas build ARM64 + Trivy sem publicar nem acessar a OCI'
+        type: boolean
+        required: false
+        default: true
+      rollback_only:
+        description: 'Executar apenas rollback do ambiente de producao para o digest anterior'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push')) &&
+      !(github.event_name == 'workflow_dispatch' && inputs.rollback_only)
+    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@b333bb1c677322dfd4e28f28015090d03c873794 # v1
+    with:
+      project_name: batuara-net
+      platform: linux/arm64
+      require_confirmation: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && inputs.rollback_only == false }}
+      confirmation_value: ${{ inputs.confirmation_value || '' }}
+      dry_run: ${{ github.event_name == 'pull_request' || (inputs.dry_run || false) }}
+      rollback_only: false
+      deploy_enabled: false
+      trivy_severity: 'HIGH,CRITICAL'
+      trivy_ignore_unfixed: true
+      services_json: >-
+        [
+          {
+            "env_var": "IMAGE_API",
+            "image": "ghcr.io/guelfi/batuara.net-api",
+            "context": ".",
+            "dockerfile": "Dockerfile.api",
+            "target": "",
+            "build_args": []
+          },
+          {
+            "env_var": "IMAGE_PUBLIC",
+            "image": "ghcr.io/guelfi/batuara.net-frontend",
+            "context": ".",
+            "dockerfile": "Dockerfile.frontend",
+            "target": "",
+            "build_args": [
+              "APP_PATH=src/Frontend/PublicWebsite",
+              "REACT_APP_API_URL=/batuara-api/api",
+              "WEB_BASE_PATH=/"
+            ]
+          },
+          {
+            "env_var": "IMAGE_ADMIN",
+            "image": "ghcr.io/guelfi/batuara.net-admin",
+            "context": ".",
+            "dockerfile": "Dockerfile.frontend",
+            "target": "",
+            "build_args": [
+              "APP_PATH=src/Frontend/AdminDashboard",
+              "REACT_APP_API_URL=/batuara-api/api",
+              "WEB_BASE_PATH=/admin"
+            ]
+          }
+        ]
+    secrets:
+      SSH_HOST: ${{ secrets.OCI_HOST }}
+      SSH_USER: ${{ secrets.OCI_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+      SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY }}
+
+  deploy-staging:
+    name: Deploy restrito na OCI (batuara-stg)
+    needs: [build]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push')) &&
+      github.event_name != 'pull_request' &&
+      !(github.event_name == 'workflow_dispatch' && (inputs.dry_run == true || inputs.rollback_only == true))
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar digests publicados
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-ref-*
+          path: /tmp/release-refs
+          merge-multiple: true
+
+      - name: Carregar chave SSH restrita (staging)
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY_STG }}
+
+      - name: Configurar known_hosts verificado (sem TOFU)
+        env:
+          SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Executar deploy de staging via wrapper restrito
+        env:
+          SSH_HOST: ${{ secrets.OCI_HOST }}
+          SSH_USER: ${{ secrets.OCI_USER }}
+        run: |
+          set -euo pipefail
+          args=()
+          shopt -s nullglob
+          for f in /tmp/release-refs/*.ref; do
+            line="$(tr -d '\r\n' < "$f")"
+            if [[ ! "$line" =~ ^IMAGE_[A-Z0-9_]+=ghcr\.io/[a-z0-9._-]+/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error::Referência de imagem inválida: $line"
+              exit 1
+            fi
+            args+=("$line")
+          done
+          if [[ ${#args[@]} -eq 0 ]]; then
+            echo "::error::Nenhum digest de imagem encontrado para deploy."
+            exit 1
+          fi
+          echo "Deploy staging fixado por digest (${#args[@]} serviço(s))..."
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            "${SSH_USER}@${SSH_HOST}" "deploy ${args[*]}"
+
+  deploy-production:
+    name: Deploy restrito na OCI (batuara-net)
+    needs: [deploy-staging]
+    if: >-
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push')) &&
+      github.event_name != 'pull_request' &&
+      !(github.event_name == 'workflow_dispatch' && (inputs.dry_run == true || inputs.rollback_only == true))
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Baixar digests publicados
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-ref-*
+          path: /tmp/release-refs
+          merge-multiple: true
+
+      - name: Carregar chave SSH restrita (producao)
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+
+      - name: Configurar known_hosts verificado (sem TOFU)
+        env:
+          SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Executar deploy de producao via wrapper restrito
+        env:
+          SSH_HOST: ${{ secrets.OCI_HOST }}
+          SSH_USER: ${{ secrets.OCI_USER }}
+        run: |
+          set -euo pipefail
+          args=()
+          shopt -s nullglob
+          for f in /tmp/release-refs/*.ref; do
+            line="$(tr -d '\r\n' < "$f")"
+            if [[ ! "$line" =~ ^IMAGE_[A-Z0-9_]+=ghcr\.io/[a-z0-9._-]+/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error::Referência de imagem inválida: $line"
+              exit 1
+            fi
+            args+=("$line")
+          done
+          if [[ ${#args[@]} -eq 0 ]]; then
+            echo "::error::Nenhum digest de imagem encontrado para deploy."
+            exit 1
+          fi
+          echo "Deploy producao fixado por digest (${#args[@]} serviço(s))..."
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            "${SSH_USER}@${SSH_HOST}" "deploy ${args[*]}"
+
+      - name: Smoke check externo (com rollback automático se falhar)
+        env:
+          SSH_HOST: ${{ secrets.OCI_HOST }}
+          SSH_USER: ${{ secrets.OCI_USER }}
+        run: |
+          set -euo pipefail
+          ok=1
+          for url in "https://www.batuara.org.br/" "https://www.batuara.org.br/batuara-api/health"; do
+            code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)"
+            echo "smoke $url -> $code"
+            case "$code" in 2*|301|302|307|308) ;; *) ok=0 ;; esac
+          done
+          if [[ "$ok" != "1" ]]; then
+            echo "::error::Smoke check falhou — acionando rollback automático."
+            ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+              "${SSH_USER}@${SSH_HOST}" "rollback" || true
+            exit 1
+          fi
+
+  rollback-production:
+    name: Rollback restrito na OCI (batuara-net)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.rollback_only == true }}
+    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@b333bb1c677322dfd4e28f28015090d03c873794 # v1
+    with:
+      project_name: batuara-net
+      platform: linux/arm64
+      require_confirmation: false
+      confirmation_value: ''
+      dry_run: false
+      rollback_only: true
+      trivy_severity: 'HIGH,CRITICAL'
+      trivy_ignore_unfixed: true
+      environment_name: production
+      services_json: '[]'
+    secrets:
+      SSH_HOST: ${{ secrets.OCI_HOST }}
+      SSH_USER: ${{ secrets.OCI_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.OCI_SSH_PRIVATE_KEY }}
+      SSH_HOST_KEY: ${{ secrets.SSH_HOST_KEY }}

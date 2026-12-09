@@ -1,0 +1,196 @@
+# Compose OCI — deploy exclusivo via oci-deploy-wrapper (sem build local).
+# Imagens ARM64 fixadas por digest via release.env (IMAGE_API / IMAGE_ADMIN / IMAGE_PUBLIC).
+# Estrutura espelha docker-compose.production.yml; .env.production ou .env.staging
+# definem COMPOSE_PROJECT_NAME, portas, volumes e segredos por ambiente.
+
+# Configuração isolada para Batuara.net
+# Evita conflitos com outros projetos (MobileMed, etc.) na mesma OCI
+
+services:
+  publicwebsite:
+    image: ${IMAGE_PUBLIC:?digest obrigatorio}
+    container_name: ${COMPOSE_PROJECT_NAME:-batuara-net}-public-website
+    ports:
+      - "${PUBLIC_WEBSITE_BIND_IP:-0.0.0.0}:${PUBLIC_WEBSITE_PORT:-3000}:80"
+    networks:
+      - batuara-network
+    restart: unless-stopped
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+      - "service.type=frontend"
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS http://127.0.0.1:80 > /dev/null || exit 1" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  admindashboard:
+    image: ${IMAGE_ADMIN:?digest obrigatorio}
+    container_name: ${COMPOSE_PROJECT_NAME:-batuara-net}-admin-dashboard
+    ports:
+      - "${ADMIN_DASHBOARD_BIND_IP:-0.0.0.0}:${ADMIN_DASHBOARD_PORT:-3001}:80"
+    networks:
+      - batuara-network
+    restart: unless-stopped
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+      - "service.type=frontend"
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS http://127.0.0.1:80 > /dev/null || exit 1" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # API (opcional - descomente quando necessário)
+  api:
+    image: ${IMAGE_API:?digest obrigatorio}
+    container_name: ${COMPOSE_PROJECT_NAME:-batuara-net}-api
+    ports:
+      - "${API_BIND_IP:-0.0.0.0}:${API_PORT:-3003}:8080"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=${COMPOSE_PROJECT_NAME:-batuara-net}-db;Database=${DB_NAME:-batuara_db};Username=${PROJECT_NAME:-batuara}_user;Password=${DB_PASSWORD}
+      - JwtSettings__Secret=${JWT_SECRET}
+      - ASPNETCORE_URLS=http://+:8080
+      - ASPNETCORE_ENVIRONMENT=${ENVIRONMENT:-Production}
+      - DataProtection__KeysPath=/app/dp-keys
+      - DB_APPLY_MIGRATIONS_ON_STARTUP=${DB_APPLY_MIGRATIONS_ON_STARTUP:-false}
+      - DB_SEED_ON_STARTUP=${DB_SEED_ON_STARTUP:-false}
+      - WhatsApp__Provider=${WHATSAPP_PROVIDER:-EvolutionApi}
+      - WhatsApp__Enabled=${WHATSAPP_ENABLED:-false}
+      - WhatsApp__BaseUrl=${WHATSAPP_BASE_URL:-http://batuara-evolution-api:8080}
+      - WhatsApp__ApiKey=${WHATSAPP_API_KEY:-}
+      - WhatsApp__InstanceName=${WHATSAPP_INSTANCE_NAME:-batuara-casa}
+      - WhatsApp__AllowedRecipients=${WHATSAPP_ALLOWED_RECIPIENTS:-}
+      - WhatsApp__AccessToken=${WHATSAPP_ACCESS_TOKEN:-}
+      - GoogleAI__ApiKey=${GOOGLE_AI_API_KEY:-}
+      - GoogleAI__Model=${GOOGLE_AI_MODEL:-gemini-3-flash-preview}
+      - BUILD_VERSION=${IMAGE_TAG:-dev}
+      - WhatsApp__PhoneNumberId=${WHATSAPP_PHONE_NUMBER_ID:-}
+      - WhatsApp__WebhookVerifyToken=${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-}
+      - WhatsApp__AppSecret=${WHATSAPP_APP_SECRET:-}
+      - AdminNotification__Enabled=${ADMIN_NOTIFICATION_ENABLED:-false}
+      - AdminNotification__Phone=${ADMIN_NOTIFICATION_PHONE:-}
+      - AdminNotification__DigestHour=${ADMIN_NOTIFICATION_DIGEST_HOUR:-19}
+      - ContributionReminders__Enabled=${CONTRIBUTION_REMINDERS_ENABLED:-false}
+      - ContributionReminders__IntervalMinutes=${CONTRIBUTION_REMINDERS_INTERVAL_MINUTES:-15}
+      - ContributionReminders__DaysBeforeDue=${CONTRIBUTION_REMINDERS_DAYS_BEFORE_DUE:-2}
+      - ContributionReminders__MaxMessagesPerRun=${CONTRIBUTION_REMINDERS_MAX_MESSAGES_PER_RUN:-1}
+      - ContributionReminders__RetryIntervalMinutes=${CONTRIBUTION_REMINDERS_RETRY_INTERVAL_MINUTES:-60}
+      - ContributionReminders__MaxAttempts=${CONTRIBUTION_REMINDERS_MAX_ATTEMPTS:-3}
+    volumes:
+      - batuara-dataprotection-keys:/app/dp-keys
+      - batuara-api-logs:/app/logs
+    networks:
+      - batuara-network
+    restart: unless-stopped
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+      - "service.type=backend"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Database (opcional - descomente quando necessário)
+  db:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME:-batuara-net}-db
+    environment:
+      - POSTGRES_DB=${DB_NAME:-batuara_db}
+      - POSTGRES_USER=${PROJECT_NAME:-batuara}_user
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_INITDB_ARGS=--encoding=UTF-8 --lc-collate=C --lc-ctype=C
+      - DB_RESTORE_ON_EMPTY=${DB_RESTORE_ON_EMPTY:-false}
+      - DB_RESTORE_FILE=${DB_RESTORE_FILE:-}
+      - DB_RESTORE_SCHEMA=${DB_RESTORE_SCHEMA:-batuara}
+      - DB_RESTORE_MIN_TABLES=${DB_RESTORE_MIN_TABLES:-1}
+      - DB_RESTORE_EXPECT_TABLES=${DB_RESTORE_EXPECT_TABLES:-}
+    volumes:
+      - batuara-db-data:/var/lib/postgresql/data
+      - /etc/localtime:/etc/localtime:ro
+      - type: bind
+        source: ./postgres-init/10-restore.sh
+        target: /docker-entrypoint-initdb.d/10-restore.sh
+        read_only: true
+      - type: bind
+        source: ../../database
+        target: /docker-entrypoint-initdb.d/backup
+        read_only: true
+        bind:
+          create_host_path: true
+    networks:
+      - batuara-network
+    restart: unless-stopped
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+      - "service.type=database"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${PROJECT_NAME:-batuara}_user -d ${DB_NAME:-batuara_db}" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # Rede isolada para evitar conflitos com outros projetos
+  # IMPORTANTE: sem 'name:' aqui. O deploy-rolling.sh calcula o nome como
+  # "${COMPOSE_PROJECT_NAME}_${DOCKER_NETWORK}" = "batuara-net_batuara-network".
+  # Adicionar 'name:' quebraria essa lógica (nginx-proxy não conseguiria conectar).
+  batuara-network:
+    driver: bridge
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+    ipam:
+      driver: default
+      config:
+        - subnet: ${DOCKER_SUBNET:-172.20.0.0/16}
+
+volumes:
+  # Volumes com prefixo para isolamento
+  batuara-api-logs:
+    name: ${VOLUME_PREFIX:-batuara}-api-logs
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+  batuara-dataprotection-keys:
+    name: ${VOLUME_PREFIX:-batuara}-dataprotection-keys
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"
+  batuara-db-data:
+    name: ${VOLUME_PREFIX:-batuara}-db-data-pg16
+    labels:
+      - "com.docker.compose.project=${COMPOSE_PROJECT_NAME:-batuara-net}"
+      - "project.name=${PROJECT_NAME:-batuara}"

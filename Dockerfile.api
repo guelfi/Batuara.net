@@ -29,8 +29,9 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
-# Install curl for Docker health checks
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# Install curl for Docker health checks + corrige CVEs de SO do runtime Debian
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Create logs directory
