@@ -7,13 +7,6 @@ on:
         description: 'Digite YES para confirmar o deploy na OCI'
         required: true
         default: ''
-  workflow_run:
-    workflows: ["CI - Build & Validate"]
-    types:
-      - completed
-    branches:
-      - master
-      - main
 
 # Prevent concurrent deployments
 concurrency:
