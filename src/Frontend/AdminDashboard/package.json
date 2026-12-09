@@ -65,7 +65,9 @@
   },
   "overrides": {
     "shell-quote": ">=1.8.4",
-    "@tootallnate/once": "^2.0.1"
+    "@tootallnate/once": "^2.0.1",
+    "cross-spawn": "^7.0.7",
+    "websocket-driver": ">=0.8.3"
   },
   "jest": {
     "transformIgnorePatterns": [
