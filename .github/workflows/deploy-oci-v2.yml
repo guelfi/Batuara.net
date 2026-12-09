@@ -39,7 +39,7 @@ jobs:
        (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.event == 'push')) &&
       !(github.event_name == 'workflow_dispatch' && inputs.rollback_only)
-    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@b333bb1c677322dfd4e28f28015090d03c873794 # v1
+    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@f077bf7cabafc2558348d901e62ba4ba50b54afd # v1.1
     with:
       project_name: batuara-net
       platform: linux/arm64
@@ -233,7 +233,7 @@ jobs:
   rollback-production:
     name: Rollback restrito na OCI (batuara-net)
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.rollback_only == true }}
-    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@b333bb1c677322dfd4e28f28015090d03c873794 # v1
+    uses: guelfi/oci-workflows/.github/workflows/deploy-compose.yml@f077bf7cabafc2558348d901e62ba4ba50b54afd # v1.1
     with:
       project_name: batuara-net
       platform: linux/arm64
