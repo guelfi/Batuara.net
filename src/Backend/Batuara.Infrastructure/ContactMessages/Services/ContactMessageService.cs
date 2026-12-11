@@ -146,7 +146,7 @@ namespace Batuara.Infrastructure.ContactMessages.Services
 
         public async Task<(ContactMessageDto? Message, string[] Errors)> SendWhatsAppResponseAsync(int id, SendContactWhatsAppResponseRequest request, CancellationToken cancellationToken = default)
         {
-            var entity = await _db.ContactMessages.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            var entity = await _db.ContactMessages.Include(x => x.WhatsAppMessages).FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
             if (entity == null)
             {
                 return (null, new[] { "Contact message not found" });
@@ -170,7 +170,7 @@ namespace Batuara.Infrastructure.ContactMessages.Services
             string messageId;
             try
             {
-                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, cancellationToken);
+                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, IsCustomerWindowOpen(entity), cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -181,6 +181,17 @@ namespace Batuara.Infrastructure.ContactMessages.Services
             entity.AddWhatsAppMessage(messageId, "sistema", entity.Phone, request.ResponseText, true, DateTime.UtcNow);
             await _db.SaveChangesAsync(cancellationToken);
             return (MapToDto(entity), Array.Empty<string>());
+        }
+
+        // Janela de atendimento do WhatsApp: 24h após a última mensagem recebida do visitante.
+        // O formulário do site não abre a janela; só uma mensagem do visitante pelo WhatsApp abre.
+        private static bool IsCustomerWindowOpen(ContactMessage entity)
+        {
+            var lastInbound = entity.WhatsAppMessages?
+                .Where(x => !x.IsFromMe)
+                .Select(x => (DateTime?)x.SentAt)
+                .Max();
+            return lastInbound.HasValue && DateTime.UtcNow - lastInbound.Value < TimeSpan.FromHours(24);
         }
 
         private static ContactMessageDto MapToDto(ContactMessage entity)

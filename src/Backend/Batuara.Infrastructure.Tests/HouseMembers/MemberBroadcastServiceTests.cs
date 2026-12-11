@@ -71,7 +71,7 @@ namespace Batuara.Infrastructure.Tests.HouseMembers
 
             public Task<string> SendAuthCodeAsync(string p, string c, CancellationToken ct = default) => Task.FromResult("id");
             public Task SendContributionReminderAsync(string p, string n, DateTime d, decimal a, CancellationToken ct = default) => Task.CompletedTask;
-            public Task<string> SendContactResponseAsync(string p, string t, CancellationToken ct = default) => Task.FromResult("id");
+            public Task<string> SendContactResponseAsync(string p, string t, bool w = true, CancellationToken ct = default) => Task.FromResult("id");
             public Task SendAdminNotificationAsync(string p, int c, CancellationToken ct = default) => Task.CompletedTask;
             public Task SendBirthdayGreetingAsync(string p, string n, CancellationToken ct = default) => Task.CompletedTask;
             public Task SendEventInviteAsync(string p, string n, string e, string d, CancellationToken ct = default) => Task.CompletedTask;

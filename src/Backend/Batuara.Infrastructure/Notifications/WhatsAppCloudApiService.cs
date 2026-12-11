@@ -48,20 +48,28 @@ namespace Batuara.Infrastructure.Notifications
             await SendTemplateAsync(phoneE164, _options.ContributionReminderTemplateName, components, cancellationToken);
         }
 
-        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, CancellationToken cancellationToken = default)
+        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default)
         {
-            try
+            // Texto livre só é entregue dentro de 24h da última mensagem do visitante. Fora da janela a Meta
+            // aceita o envio (HTTP 200) e falha depois, de forma assíncrona (erro 131047), sem que a API saiba.
+            // Por isso a escolha é feita antes: janela fechada vai direto pelo template aprovado.
+            if (customerWindowOpen)
             {
-                return await SendFreeformTextAsync(phoneE164, responseText.Trim(), cancellationToken);
-            }
-            catch (HttpRequestException)
-            {
-                var components = new List<object>
+                try
                 {
-                    new { type = "body", parameters = new[] { TextParam(responseText.Trim()) } }
-                };
-                return await SendTemplateAsync(phoneE164, _options.ContactResponseTemplateName, components, cancellationToken);
+                    return await SendFreeformTextAsync(phoneE164, responseText.Trim(), cancellationToken);
+                }
+                catch (HttpRequestException)
+                {
+                    // cai para o template abaixo
+                }
             }
+
+            var components = new List<object>
+            {
+                new { type = "body", parameters = new[] { TextParam(SanitizeTemplateText(responseText)) } }
+            };
+            return await SendTemplateAsync(phoneE164, _options.ContactResponseTemplateName, components, cancellationToken);
         }
 
         public async Task SendAdminNotificationAsync(string phoneE164, int pendingCount, CancellationToken cancellationToken = default)

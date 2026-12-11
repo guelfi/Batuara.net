@@ -36,7 +36,7 @@ namespace Batuara.Infrastructure.Tests.ContactMessages
             public Task<string> SendAuthCodeAsync(string phoneE164, string code, CancellationToken cancellationToken = default) => Task.FromResult("fake-code-id");
             public Task SendContributionReminderAsync(string phoneE164, string memberName, DateTime dueDate, decimal amount, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, CancellationToken cancellationToken = default)
+            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default)
             {
                 if (ExceptionToThrow != null)
                 {

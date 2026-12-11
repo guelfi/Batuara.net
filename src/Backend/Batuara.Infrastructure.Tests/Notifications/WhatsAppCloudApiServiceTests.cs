@@ -53,6 +53,25 @@ namespace Batuara.Infrastructure.Tests.Notifications
         }
 
         [Fact]
+        public async Task SendContactResponse_WindowClosed_UsesTemplateWithSingleLineText()
+        {
+            var (service, handler) = CreateService();
+            await service.SendContactResponseAsync("11999999999", "Olá!\n\nResposta   da Casa.", customerWindowOpen: false);
+            var (name, parameters) = Parse(handler.Body!);
+            name.Should().Be("casa_contact_reply");
+            parameters.Should().Equal("Olá! Resposta da Casa.");
+        }
+
+        [Fact]
+        public async Task SendContactResponse_WindowOpen_UsesFreeformText()
+        {
+            var (service, handler) = CreateService();
+            await service.SendContactResponseAsync("11999999999", "Olá!", customerWindowOpen: true);
+            using var doc = JsonDocument.Parse(handler.Body!);
+            doc.RootElement.GetProperty("type").GetString().Should().Be("text");
+        }
+
+        [Fact]
         public async Task SendBirthdayGreeting_UsesFirstNameOnly()
         {
             var (service, handler) = CreateService();
