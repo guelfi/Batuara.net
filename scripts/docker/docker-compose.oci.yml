@@ -82,6 +82,8 @@ services:
       - WhatsApp__PhoneNumberId=${WHATSAPP_PHONE_NUMBER_ID:-}
       - WhatsApp__WebhookVerifyToken=${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-}
       - WhatsApp__AppSecret=${WHATSAPP_APP_SECRET:-}
+      - WhatsApp__ContactResponseTemplateName=${WHATSAPP_CONTACT_RESPONSE_TEMPLATE_NAME:-casa_contact_reply}
+      - WhatsApp__ContactResponseTemplateIncludesName=${WHATSAPP_CONTACT_RESPONSE_TEMPLATE_INCLUDES_NAME:-false}
       - AdminNotification__Enabled=${ADMIN_NOTIFICATION_ENABLED:-false}
       - AdminNotification__Phone=${ADMIN_NOTIFICATION_PHONE:-}
       - AdminNotification__DigestHour=${ADMIN_NOTIFICATION_DIGEST_HOUR:-19}
