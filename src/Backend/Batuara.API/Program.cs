@@ -551,6 +551,30 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<BatuaraDbContext>();
+
+        // Modo usado pelo deploy (MIGRATE_CMD do wrapper): aplica as migrations pendentes e sai, sem subir o servidor.
+        // Falha => codigo de saida diferente de zero, o que faz o wrapper reverter o release.
+        if (args.Contains("--migrate-only"))
+        {
+            var migrateLogger = services.GetRequiredService<ILogger<Program>>();
+            try
+            {
+                var pending = (await context.Database.GetPendingMigrationsAsync()).ToList();
+                migrateLogger.LogInformation("Migrations pendentes: {Count} {Names}", pending.Count, string.Join(", ", pending));
+                await context.Database.MigrateAsync();
+                migrateLogger.LogInformation("Migrations aplicadas com sucesso.");
+            }
+            catch (Exception ex)
+            {
+                migrateLogger.LogCritical(ex, "Falha ao aplicar migrations.");
+                await Serilog.Log.CloseAndFlushAsync();
+                Environment.Exit(1);
+            }
+
+            await Serilog.Log.CloseAndFlushAsync();
+            Environment.Exit(0);
+        }
+
         static bool GetBoolEnv(string name, bool defaultValue)
         {
             var raw = Environment.GetEnvironmentVariable(name);
