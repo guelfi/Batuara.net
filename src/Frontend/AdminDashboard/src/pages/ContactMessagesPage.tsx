@@ -70,6 +70,25 @@ const getStatusColor = (status: ContactMessageStatus): 'default' | 'warning' | '
   }
 };
 
+const MAX_WHATSAPP_RESPONSE_LENGTH = 1024;
+
+const DELIVERY_LABELS: Record<string, { label: string; color: 'default' | 'info' | 'success' | 'error' }> = {
+  Accepted: { label: 'Enviando…', color: 'default' },
+  Sent: { label: 'Enviada', color: 'info' },
+  Delivered: { label: 'Entregue', color: 'success' },
+  Read: { label: 'Lida', color: 'success' },
+  Failed: { label: 'Não entregue', color: 'error' },
+};
+
+// Texto livre só vale dentro de 24h da última mensagem do visitante pelo WhatsApp; fora disso a resposta sai por modelo aprovado.
+const isWhatsAppWindowOpen = (message: ContactMessage) => {
+  const lastInbound = (message.whatsAppMessages || [])
+    .filter((m) => !m.isFromMe)
+    .map((m) => new Date(m.sentAt).getTime())
+    .reduce((max, t) => Math.max(max, t), 0);
+  return lastInbound > 0 && Date.now() - lastInbound < 24 * 60 * 60 * 1000;
+};
+
 const getWhatsAppSemaphore = (message: ContactMessage) => {
   const lastMsg = message.whatsAppMessages && message.whatsAppMessages.length > 0
     ? message.whatsAppMessages[message.whatsAppMessages.length - 1]
@@ -760,6 +779,16 @@ const ContactMessagesPage: React.FC = () => {
                               >
                                 {new Date(msg.sentAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                               </Typography>
+                              {msg.isFromMe && msg.deliveryStatus && DELIVERY_LABELS[msg.deliveryStatus] && (
+                                <Tooltip title={msg.deliveryStatus === 'Failed' ? (msg.deliveryError || 'Falha na entrega') : ''}>
+                                  <Chip
+                                    size="small"
+                                    color={DELIVERY_LABELS[msg.deliveryStatus].color}
+                                    label={DELIVERY_LABELS[msg.deliveryStatus].label}
+                                    sx={{ height: 20, fontSize: '0.65rem' }}
+                                  />
+                                </Tooltip>
+                              )}
                             </Box>
                           ))}
                         </Box>
@@ -776,12 +805,23 @@ const ContactMessagesPage: React.FC = () => {
                       <TextField
                         label="Mensagem de resposta"
                         value={whatsAppResponse}
-                        onChange={(e) => setWhatsAppResponse(e.target.value)}
+                        onChange={(e) => setWhatsAppResponse(e.target.value.slice(0, MAX_WHATSAPP_RESPONSE_LENGTH))}
                         multiline
                         minRows={3}
                         fullWidth
                         disabled={sendingWhatsApp}
-                        helperText="Ao enviar, a mensagem será marcada como resolvida e lida."
+                        inputProps={{ maxLength: MAX_WHATSAPP_RESPONSE_LENGTH }}
+                        error={whatsAppResponse.length >= MAX_WHATSAPP_RESPONSE_LENGTH}
+                        helperText={
+                          <Box component="span" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                            <span>
+                              {isWhatsAppWindowOpen(selectedMessage)
+                                ? 'Ao enviar, a mensagem será marcada como resolvida e lida.'
+                                : 'Será enviada como modelo da Casa, em um único parágrafo (quebras de linha são removidas). Ao enviar, a mensagem será marcada como resolvida e lida.'}
+                            </span>
+                            <span>{whatsAppResponse.length}/{MAX_WHATSAPP_RESPONSE_LENGTH}</span>
+                          </Box>
+                        }
                       />
                       <Button
                         variant="contained"

@@ -48,7 +48,7 @@ namespace Batuara.Infrastructure.Notifications
             await SendTemplateAsync(phoneE164, _options.ContributionReminderTemplateName, components, cancellationToken);
         }
 
-        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default)
+        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default)
         {
             // Texto livre só é entregue dentro de 24h da última mensagem do visitante. Fora da janela a Meta
             // aceita o envio (HTTP 200) e falha depois, de forma assíncrona (erro 131047), sem que a API saiba.
@@ -65,9 +65,13 @@ namespace Batuara.Infrastructure.Notifications
                 }
             }
 
+            var text = SanitizeTemplateText(responseText);
+            var parameters = _options.ContactResponseTemplateIncludesName
+                ? new[] { TextParam(FirstName(recipientName ?? string.Empty, "visitante")), TextParam(text) }
+                : new[] { TextParam(text) };
             var components = new List<object>
             {
-                new { type = "body", parameters = new[] { TextParam(SanitizeTemplateText(responseText)) } }
+                new { type = "body", parameters }
             };
             return await SendTemplateAsync(phoneE164, _options.ContactResponseTemplateName, components, cancellationToken);
         }
@@ -215,11 +219,11 @@ namespace Batuara.Infrastructure.Notifications
 
         private static object TextParam(string text) => new { type = "text", text };
 
-        private static string FirstName(string memberName)
+        private static string FirstName(string memberName, string fallback = "Filho da Casa")
         {
             return string.IsNullOrWhiteSpace(memberName)
-                ? "Filho da Casa"
-                : memberName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Filho da Casa";
+                ? fallback
+                : memberName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? fallback;
         }
 
         // A Meta rejeita parâmetro de template com quebra de linha, tab ou 4+ espaços seguidos.

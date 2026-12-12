@@ -170,7 +170,7 @@ namespace Batuara.Infrastructure.ContactMessages.Services
             string messageId;
             try
             {
-                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, IsCustomerWindowOpen(entity), cancellationToken);
+                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, IsCustomerWindowOpen(entity), entity.Name, cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -178,7 +178,7 @@ namespace Batuara.Infrastructure.ContactMessages.Services
             }
 
             entity.MarkWhatsAppResponseSent(request.ResponseText, DateTime.UtcNow);
-            entity.AddWhatsAppMessage(messageId, "sistema", entity.Phone, request.ResponseText, true, DateTime.UtcNow);
+            entity.AddWhatsAppMessage(messageId, "sistema", entity.Phone, request.ResponseText, true, DateTime.UtcNow, "Accepted");
             await _db.SaveChangesAsync(cancellationToken);
             return (MapToDto(entity), Array.Empty<string>());
         }
@@ -223,7 +223,10 @@ namespace Batuara.Infrastructure.ContactMessages.Services
                         RecipientPhone = x.RecipientPhone,
                         Body = x.Body,
                         IsFromMe = x.IsFromMe,
-                        SentAt = x.SentAt
+                        SentAt = x.SentAt,
+                        DeliveryStatus = x.DeliveryStatus,
+                        DeliveryError = x.DeliveryError,
+                        DeliveryUpdatedAt = x.DeliveryUpdatedAt
                     }).ToList() ?? new List<WhatsAppMessageDto>()
             };
         }

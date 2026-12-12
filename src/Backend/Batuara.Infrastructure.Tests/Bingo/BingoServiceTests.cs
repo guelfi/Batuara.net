@@ -72,7 +72,7 @@ namespace Batuara.Infrastructure.Tests.Bingo
             }
 
             public Task SendContributionReminderAsync(string phoneE164, string memberName, DateTime dueDate, decimal amount, CancellationToken cancellationToken = default) => Task.CompletedTask;
-            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default) => Task.FromResult(Guid.NewGuid().ToString());
+            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default) => Task.FromResult(Guid.NewGuid().ToString());
             public Task SendAdminNotificationAsync(string phoneE164, int pendingCount, CancellationToken cancellationToken = default) => Task.CompletedTask;
             public Task SendBirthdayGreetingAsync(string phoneE164, string memberName, CancellationToken cancellationToken = default) => Task.CompletedTask;
             public Task SendEventInviteAsync(string phoneE164, string memberName, string eventName, string eventDate, CancellationToken cancellationToken = default) => Task.CompletedTask;

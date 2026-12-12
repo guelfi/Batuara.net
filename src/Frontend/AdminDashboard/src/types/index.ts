@@ -245,6 +245,9 @@ export interface WhatsAppMessage {
   body: string;
   isFromMe: boolean;
   sentAt: string;
+  deliveryStatus?: 'Accepted' | 'Sent' | 'Delivered' | 'Read' | 'Failed' | null;
+  deliveryError?: string | null;
+  deliveryUpdatedAt?: string | null;
 }
 
 export interface ContactMessage {

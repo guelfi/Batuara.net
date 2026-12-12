@@ -21,13 +21,39 @@ namespace Batuara.Domain.Entities
         private readonly List<WhatsAppMessage> _whatsAppMessages = new();
         public virtual IReadOnlyCollection<WhatsAppMessage> WhatsAppMessages => _whatsAppMessages.AsReadOnly();
 
-        public void AddWhatsAppMessage(string messageId, string senderPhone, string recipientPhone, string body, bool isFromMe, DateTime sentAt)
+        public void AddWhatsAppMessage(string messageId, string senderPhone, string recipientPhone, string body, bool isFromMe, DateTime sentAt, string? deliveryStatus = null)
         {
             if (!_whatsAppMessages.Any(x => x.MessageId == messageId))
             {
-                _whatsAppMessages.Add(new WhatsAppMessage(Id, messageId, senderPhone, recipientPhone, body, isFromMe, sentAt));
+                _whatsAppMessages.Add(new WhatsAppMessage(Id, messageId, senderPhone, recipientPhone, body, isFromMe, sentAt, deliveryStatus));
                 UpdateTimestamp();
             }
+        }
+
+        /// <summary>
+        /// Registra o status de entrega de uma resposta enviada. Falha reabre a mensagem
+        /// (volta a EmAtendimento e a não lida) para que ela apareça de novo na fila e no digest das 19h.
+        /// </summary>
+        public bool ApplyDeliveryStatus(string messageId, string status, string? error)
+        {
+            var message = _whatsAppMessages.FirstOrDefault(x => x.MessageId == messageId && x.IsFromMe);
+            if (message == null || !message.ApplyDelivery(status, error))
+            {
+                return false;
+            }
+
+            if (status == "Failed")
+            {
+                if (Status == ContactMessageStatus.Resolved)
+                {
+                    Status = ContactMessageStatus.InProgress;
+                }
+
+                IsRead = false;
+            }
+
+            UpdateTimestamp();
+            return true;
         }
 
         private ContactMessage()

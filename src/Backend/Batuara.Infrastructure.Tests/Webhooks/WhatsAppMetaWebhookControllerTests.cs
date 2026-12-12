@@ -49,6 +49,53 @@ namespace Batuara.Infrastructure.Tests.Webhooks
             created.WhatsAppMessages.Should().ContainSingle(m => m.MessageId == "wamid.1" && !m.IsFromMe);
         }
 
+        private static async Task<ContactMessage> SeedRepliedContactAsync(BatuaraDbContext db)
+        {
+            var contact = new ContactMessage("Renata", null, "Duvida", "Oi", "5511999998888", wantsWhatsAppResponse: true);
+            db.ContactMessages.Add(contact);
+            await db.SaveChangesAsync();
+            contact.AddWhatsAppMessage("wamid.REPLY", "sistema", "5511999998888", "Resposta", true, DateTime.UtcNow, "Accepted");
+            contact.MarkWhatsAppResponseSent("Resposta", DateTime.UtcNow);
+            await db.SaveChangesAsync();
+            return contact;
+        }
+
+        [Fact]
+        public async Task StatusDeEntregaDaResposta_AtualizaSemRebaixar()
+        {
+            using var db = CreateContext();
+            await SeedRepliedContactAsync(db);
+            var controller = CreateController(db);
+
+            await controller.ProcessStatusAsync(new MetaWebhookStatus { Id = "wamid.REPLY", Status = "delivered" });
+            await controller.ProcessStatusAsync(new MetaWebhookStatus { Id = "wamid.REPLY", Status = "sent" });
+
+            var msg = (await db.WhatsAppMessages.SingleAsync());
+            msg.DeliveryStatus.Should().Be("Delivered");
+            (await db.ContactMessages.SingleAsync()).Status.Should().Be(Batuara.Domain.Enums.ContactMessageStatus.Resolved);
+        }
+
+        [Fact]
+        public async Task FalhaNaEntregaDaResposta_ReabreAMensagemERegistraOErro()
+        {
+            using var db = CreateContext();
+            await SeedRepliedContactAsync(db);
+
+            await CreateController(db).ProcessStatusAsync(new MetaWebhookStatus
+            {
+                Id = "wamid.REPLY",
+                Status = "failed",
+                Errors = new() { new MetaWebhookError { Code = 131047, Title = "Re-engagement message" } }
+            });
+
+            var msg = await db.WhatsAppMessages.SingleAsync();
+            msg.DeliveryStatus.Should().Be("Failed");
+            msg.DeliveryError.Should().Contain("131047");
+            var contact = await db.ContactMessages.SingleAsync();
+            contact.Status.Should().Be(Batuara.Domain.Enums.ContactMessageStatus.InProgress);
+            contact.IsRead.Should().BeFalse();
+        }
+
         [Fact]
         public async Task MensagemSemNomeDePerfil_UsaNomePadrao()
         {

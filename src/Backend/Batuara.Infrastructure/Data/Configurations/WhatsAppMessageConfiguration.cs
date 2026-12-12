@@ -16,6 +16,8 @@ namespace Batuara.Infrastructure.Data.Configurations
             builder.Property(x => x.Body).IsRequired().HasMaxLength(5000);
             builder.Property(x => x.IsFromMe).IsRequired();
             builder.Property(x => x.SentAt).IsRequired();
+            builder.Property(x => x.DeliveryStatus).HasMaxLength(20);
+            builder.Property(x => x.DeliveryError).HasMaxLength(200);
 
             builder.HasIndex(x => x.MessageId).IsUnique();
             builder.HasIndex(x => x.SenderPhone);

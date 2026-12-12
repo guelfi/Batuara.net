@@ -57,5 +57,8 @@ namespace Batuara.Application.ContactMessages.Models
         public string Body { get; set; } = string.Empty;
         public bool IsFromMe { get; set; }
         public DateTime SentAt { get; set; }
+        public string? DeliveryStatus { get; set; }
+        public string? DeliveryError { get; set; }
+        public DateTime? DeliveryUpdatedAt { get; set; }
     }
 }

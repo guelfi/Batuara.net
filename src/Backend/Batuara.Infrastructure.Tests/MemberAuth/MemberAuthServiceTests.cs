@@ -48,7 +48,7 @@ namespace Batuara.Infrastructure.Tests.MemberAuth
                 return Task.CompletedTask;
             }
 
-            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default)
+            public Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default)
             {
                 return Task.FromResult(Guid.NewGuid().ToString());
             }

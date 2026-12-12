@@ -28,7 +28,8 @@ namespace Batuara.API.Validators
     {
         public SendContactWhatsAppResponseRequestValidator()
         {
-            RuleFor(x => x.ResponseText).NotEmpty().MaximumLength(2000);
+            RuleFor(x => x.ResponseText).NotEmpty().MaximumLength(1024)
+                .WithMessage("A resposta deve ter no máximo 1024 caracteres (limite do WhatsApp).");
         }
     }
 }

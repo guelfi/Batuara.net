@@ -38,7 +38,7 @@ namespace Batuara.Infrastructure.Notifications
             await SendTextAsync(phoneE164, text, cancellationToken);
         }
 
-        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, CancellationToken cancellationToken = default)
+        public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default)
         {
             return await SendTextAsync(phoneE164, $"Casa Batuara: {responseText.Trim()}", cancellationToken);
         }

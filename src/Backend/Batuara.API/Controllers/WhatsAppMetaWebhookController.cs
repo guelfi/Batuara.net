@@ -159,6 +159,21 @@ namespace Batuara.API.Controllers
                 }
             }
 
+            // Resposta do Admin a uma mensagem de contato: registra a entrega e, se falhou, reabre a mensagem.
+            var contact = await _db.ContactMessages
+                .Include(x => x.WhatsAppMessages)
+                .FirstOrDefaultAsync(x => x.WhatsAppMessages.Any(m => m.MessageId == status.Id && m.IsFromMe));
+            if (contact != null)
+            {
+                if (contact.ApplyDeliveryStatus(status.Id, mapped, errorText))
+                {
+                    await _db.SaveChangesAsync();
+                    _logger.LogInformation("Contact reply delivery status {Status} code {ErrorCode} for contact {Id}", mapped, errorCode ?? "-", contact.Id);
+                }
+
+                return;
+            }
+
             var tab = await _db.BingoTabs.FirstOrDefaultAsync(x => x.CodeMessageId == status.Id || x.ReminderMessageId == status.Id);
             if (tab == null)
             {

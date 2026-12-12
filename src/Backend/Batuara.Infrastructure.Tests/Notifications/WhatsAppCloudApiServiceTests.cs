@@ -29,12 +29,13 @@ namespace Batuara.Infrastructure.Tests.Notifications
             }
         }
 
-        private static (WhatsAppCloudApiService Service, CapturingHandler Handler) CreateService(bool enabled = true)
+        private static (WhatsAppCloudApiService Service, CapturingHandler Handler) CreateService(bool enabled = true, bool includesName = false)
         {
             var handler = new CapturingHandler();
             var options = Options.Create(new WhatsAppCloudApiOptions
             {
                 Enabled = enabled,
+                ContactResponseTemplateIncludesName = includesName,
                 AccessToken = "token",
                 PhoneNumberId = "123",
                 AllowedRecipients = ["5511999999999"]
@@ -60,6 +61,15 @@ namespace Batuara.Infrastructure.Tests.Notifications
             var (name, parameters) = Parse(handler.Body!);
             name.Should().Be("casa_contact_reply");
             parameters.Should().Equal("Olá! Resposta da Casa.");
+        }
+
+        [Fact]
+        public async Task SendContactResponse_TemplateComNome_EnviaPrimeiroNomeETexto()
+        {
+            var (service, handler) = CreateService(includesName: true);
+            await service.SendContactResponseAsync("11999999999", "Segue a resposta.", customerWindowOpen: false, recipientName: "Renata Souza");
+            var (_, parameters) = Parse(handler.Body!);
+            parameters.Should().Equal("Renata", "Segue a resposta.");
         }
 
         [Fact]
