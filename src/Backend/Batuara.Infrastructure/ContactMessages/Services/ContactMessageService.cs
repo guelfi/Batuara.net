@@ -167,10 +167,17 @@ namespace Batuara.Infrastructure.ContactMessages.Services
                 return (null, new[] { "Informe a resposta a ser enviada." });
             }
 
+            var windowOpen = IsCustomerWindowOpen(entity);
+            var template = _whatsAppService.GetContactReplyTemplate(entity.Name);
+            if (!windowOpen && template != null && request.ResponseText.Trim().Length > template.MaxLength)
+            {
+                return (null, new[] { $"A resposta deve ter no máximo {template.MaxLength} caracteres." });
+            }
+
             string messageId;
             try
             {
-                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, IsCustomerWindowOpen(entity), entity.Name, cancellationToken);
+                messageId = await _whatsAppService.SendContactResponseAsync(entity.Phone, request.ResponseText, windowOpen, entity.Name, cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -194,11 +201,12 @@ namespace Batuara.Infrastructure.ContactMessages.Services
             return lastInbound.HasValue && DateTime.UtcNow - lastInbound.Value < TimeSpan.FromHours(24);
         }
 
-        private static ContactMessageDto MapToDto(ContactMessage entity)
+        private ContactMessageDto MapToDto(ContactMessage entity)
         {
             return new ContactMessageDto
             {
                 Id = entity.Id,
+                ReplyTemplate = MapReplyTemplate(entity.Name),
                 Name = entity.Name,
                 Email = entity.Email,
                 Phone = entity.Phone,
@@ -229,6 +237,14 @@ namespace Batuara.Infrastructure.ContactMessages.Services
                         DeliveryUpdatedAt = x.DeliveryUpdatedAt
                     }).ToList() ?? new List<WhatsAppMessageDto>()
             };
+        }
+
+        private ContactReplyTemplateDto? MapReplyTemplate(string name)
+        {
+            var template = _whatsAppService.GetContactReplyTemplate(name);
+            return template == null
+                ? null
+                : new ContactReplyTemplateDto { Before = template.Before, After = template.After, MaxLength = template.MaxLength };
         }
 
         private static IQueryable<ContactMessage> ApplySort(IQueryable<ContactMessage> query, string? sort)

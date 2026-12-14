@@ -1,7 +1,13 @@
 namespace Batuara.Application.Notifications.Services
 {
+    // Texto fixo do modelo aprovado na Meta, antes e depois da resposta digitada pelo administrador.
+    public sealed record ContactReplyTemplate(string Before, string After, int MaxLength);
+
     public interface IWhatsAppService
     {
+        // null quando o provedor não usa modelo (a resposta chega como foi digitada).
+        ContactReplyTemplate? GetContactReplyTemplate(string? recipientName) => null;
+
         Task<string> SendAuthCodeAsync(string phoneE164, string code, CancellationToken cancellationToken = default);
         Task SendContributionReminderAsync(string phoneE164, string memberName, DateTime dueDate, decimal amount, CancellationToken cancellationToken = default);
         Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default);

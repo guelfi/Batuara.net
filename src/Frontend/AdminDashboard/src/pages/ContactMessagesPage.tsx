@@ -89,6 +89,16 @@ const isWhatsAppWindowOpen = (message: ContactMessage) => {
   return lastInbound > 0 && Date.now() - lastInbound < 24 * 60 * 60 * 1000;
 };
 
+// Modelo que envolve a resposta, quando ela não puder seguir como texto livre.
+const getReplyTemplate = (message: ContactMessage) =>
+  isWhatsAppWindowOpen(message) ? undefined : message.replyTemplate;
+
+const getMaxResponseLength = (message: ContactMessage) =>
+  getReplyTemplate(message)?.maxLength ?? MAX_WHATSAPP_RESPONSE_LENGTH;
+
+// Mesmo achatamento feito pela API: a Meta não aceita quebra de linha nem espaços seguidos no texto do modelo.
+const flattenTemplateText = (text: string) => text.replace(/[\r\n\t]/g, ' ').replace(/ {2,}/g, ' ').trim();
+
 const getWhatsAppSemaphore = (message: ContactMessage) => {
   const lastMsg = message.whatsAppMessages && message.whatsAppMessages.length > 0
     ? message.whatsAppMessages[message.whatsAppMessages.length - 1]
@@ -805,13 +815,13 @@ const ContactMessagesPage: React.FC = () => {
                       <TextField
                         label="Mensagem de resposta"
                         value={whatsAppResponse}
-                        onChange={(e) => setWhatsAppResponse(e.target.value.slice(0, MAX_WHATSAPP_RESPONSE_LENGTH))}
+                        onChange={(e) => setWhatsAppResponse(e.target.value.slice(0, getMaxResponseLength(selectedMessage)))}
                         multiline
                         minRows={3}
                         fullWidth
                         disabled={sendingWhatsApp}
-                        inputProps={{ maxLength: MAX_WHATSAPP_RESPONSE_LENGTH }}
-                        error={whatsAppResponse.length >= MAX_WHATSAPP_RESPONSE_LENGTH}
+                        inputProps={{ maxLength: getMaxResponseLength(selectedMessage) }}
+                        error={whatsAppResponse.length >= getMaxResponseLength(selectedMessage)}
                         helperText={
                           <Box component="span" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
                             <span>
@@ -819,16 +829,42 @@ const ContactMessagesPage: React.FC = () => {
                                 ? 'Ao enviar, a mensagem será marcada como resolvida e lida.'
                                 : 'Será enviada como modelo da Casa, em um único parágrafo (quebras de linha são removidas). Ao enviar, a mensagem será marcada como resolvida e lida.'}
                             </span>
-                            <span>{whatsAppResponse.length}/{MAX_WHATSAPP_RESPONSE_LENGTH}</span>
+                            <span>{whatsAppResponse.length}/{getMaxResponseLength(selectedMessage)}</span>
                           </Box>
                         }
                       />
+                      {getReplyTemplate(selectedMessage) && (
+                        <Box>
+                          <Typography variant="caption" color="text.secondary">
+                            Como o visitante vai receber no WhatsApp
+                          </Typography>
+                          <Box
+                            sx={{
+                              mt: 0.5,
+                              p: 1.5,
+                              maxWidth: 420,
+                              borderRadius: 2,
+                              bgcolor: '#d9fdd3',
+                              color: '#111b21',
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-word',
+                              typography: 'body2',
+                            }}
+                          >
+                            {getReplyTemplate(selectedMessage)?.before}
+                            <Box component="span" sx={{ fontWeight: 700, opacity: whatsAppResponse.trim() ? 1 : 0.45 }}>
+                              {flattenTemplateText(whatsAppResponse) || '(sua resposta aparece aqui)'}
+                            </Box>
+                            {getReplyTemplate(selectedMessage)?.after}
+                          </Box>
+                        </Box>
+                      )}
                       <Button
                         variant="contained"
                         color="success"
                         startIcon={sendingWhatsApp ? <CircularProgress size={18} color="inherit" /> : <WhatsAppIcon />}
                         onClick={handleSendWhatsAppResponse}
-                        disabled={sendingWhatsApp || !whatsAppResponse.trim()}
+                        disabled={sendingWhatsApp || !whatsAppResponse.trim() || whatsAppResponse.length > getMaxResponseLength(selectedMessage)}
                         sx={{ alignSelf: { xs: 'stretch', md: 'flex-start' } }}
                       >
                         Enviar resposta por WhatsApp

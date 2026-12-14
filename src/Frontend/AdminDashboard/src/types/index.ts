@@ -266,6 +266,7 @@ export interface ContactMessage {
   createdAt: string;
   updatedAt: string;
   whatsAppMessages?: WhatsAppMessage[];
+  replyTemplate?: { before: string; after: string; maxLength: number };
 }
 
 export interface UmbandaLine {

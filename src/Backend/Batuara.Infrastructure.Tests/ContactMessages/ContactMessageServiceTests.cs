@@ -165,6 +165,37 @@ namespace Batuara.Infrastructure.Tests.ContactMessages
         }
 
         [Fact]
+        public async Task SendWhatsAppResponse_Should_Reject_Text_Longer_Than_Template_Allows()
+        {
+            var db = CreateInMemoryDb();
+            var handler = new CapturingHandler();
+            var whatsApp = new WhatsAppCloudApiService(
+                new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") },
+                Options.Create(new WhatsAppCloudApiOptions { Enabled = true, AccessToken = "token", PhoneNumberId = "123" }),
+                NullLogger<WhatsAppCloudApiService>.Instance);
+            var service = new ContactMessageService(db, whatsApp);
+
+            var (created, _, _) = await service.CreatePublicAsync(new CreateContactMessageRequest
+            {
+                Name = "Visitante",
+                Subject = "Contato",
+                Message = "Gostaria de resposta por WhatsApp.",
+                Phone = "11999999999",
+                WantsWhatsAppResponse = true
+            });
+            var max = created!.ReplyTemplate!.MaxLength;
+
+            var (updated, errors) = await service.SendWhatsAppResponseAsync(created.Id, new SendContactWhatsAppResponseRequest
+            {
+                ResponseText = new string('a', max + 1)
+            });
+
+            updated.Should().BeNull();
+            errors.Should().ContainSingle($"A resposta deve ter no máximo {max} caracteres.");
+            handler.RequestBody.Should().BeNullOrEmpty();
+        }
+
+        [Fact]
         public async Task SendWhatsAppResponse_Should_Allow_Brazil_Number_With_Or_Without_Country_Code()
         {
             var db = CreateInMemoryDb();

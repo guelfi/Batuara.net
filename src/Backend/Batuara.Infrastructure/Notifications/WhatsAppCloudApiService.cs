@@ -48,6 +48,23 @@ namespace Batuara.Infrastructure.Notifications
             await SendTemplateAsync(phoneE164, _options.ContributionReminderTemplateName, components, cancellationToken);
         }
 
+        // Limite da Meta para o corpo do modelo já preenchido.
+        private const int TemplateBodyLimit = 1024;
+
+        // Espelha o texto dos modelos aprovados na Meta; alterar o modelo lá exige alterar aqui.
+        public ContactReplyTemplate? GetContactReplyTemplate(string? recipientName)
+        {
+            var before = "Sobre seu contato pelo site da Casa de Caridade Caboclo Batuara: ";
+            var after = " - Estamos à disposição para novas dúvidas.";
+            if (_options.ContactResponseTemplateIncludesName)
+            {
+                before = $"Olá, {FirstName(recipientName ?? string.Empty, "visitante")}!\n\nSegue a resposta ao seu contato pelo site:\n\n";
+                after = "\n\nCasa de Caridade Caboclo Batuara. Estamos à disposição para novas dúvidas.";
+            }
+
+            return new ContactReplyTemplate(before, after, TemplateBodyLimit - before.Length - after.Length);
+        }
+
         public async Task<string> SendContactResponseAsync(string phoneE164, string responseText, bool customerWindowOpen = true, string? recipientName = null, CancellationToken cancellationToken = default)
         {
             // Texto livre só é entregue dentro de 24h da última mensagem do visitante. Fora da janela a Meta

@@ -82,6 +82,16 @@ namespace Batuara.Infrastructure.Tests.Notifications
         }
 
         [Fact]
+        public void GetContactReplyTemplate_ComNome_SeparaRespostaEmParagrafoERespeitaLimiteDaMeta()
+        {
+            var (service, _) = CreateService(includesName: true);
+            var template = service.GetContactReplyTemplate("Renata Souza")!;
+            template.Before.Should().Be("Olá, Renata!\n\nSegue a resposta ao seu contato pelo site:\n\n");
+            template.After.Should().StartWith("\n\n");
+            (template.Before.Length + template.MaxLength + template.After.Length).Should().Be(1024);
+        }
+
+        [Fact]
         public async Task SendBirthdayGreeting_UsesFirstNameOnly()
         {
             var (service, handler) = CreateService();

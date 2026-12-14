@@ -20,6 +20,14 @@ namespace Batuara.Application.ContactMessages.Models
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public List<WhatsAppMessageDto> WhatsAppMessages { get; set; } = new();
+        public ContactReplyTemplateDto? ReplyTemplate { get; set; }
+    }
+
+    public class ContactReplyTemplateDto
+    {
+        public string Before { get; set; } = string.Empty;
+        public string After { get; set; } = string.Empty;
+        public int MaxLength { get; set; }
     }
 
     public class CreateContactMessageRequest
