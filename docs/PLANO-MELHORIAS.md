@@ -211,10 +211,10 @@ Revisão completa realizada em **2026-10-22** após a migração Meta Cloud API.
 | Campo | Valor |
 |-------|-------|
 | Data | 2026-12-15 (ver o handoff de 15/12 abaixo) |
-| Branch | `master`, sincronizada com o remoto; último código em produção: `adb4183` (prévia da resposta no Admin). Deploy v2 (GHCR + wrapper, staging → produção) aplica migrations sozinho. |
-| Em andamento (`doing`) | **Modelo `casa_contact_reply_v2` em análise na Meta** (enviado em 14/12). Até aprovar, as respostas saem pelo `casa_contact_reply`. |
-| Próximo item sugerido | **1)** Conferir a aprovação do `v2` e ligar no servidor (passos no handoff de 15/12). **2)** Disparo em massa `site-launch` (98) → `site-tutorial` — aguarda autorização do Douglas. **3)** Planilha de pendências e PM-008 + PM-004 (decisão do dono; não reconferidos em 15/12). |
-| Bloqueios ativos | Só a análise da Meta (externo). |
+| Branch | `master`, sincronizada com o remoto; último código em produção: `adb4183` (prévia da resposta no Admin); depois só documentação. Deploy v2 (GHCR + wrapper, staging → produção) aplica migrations sozinho. |
+| Em andamento (`doing`) | Nada aberto na frente de contato. **`casa_contact_reply_v2` aprovado em 15/12 e em produção**; testado pelo dono (texto em parágrafos, selo de entrega). |
+| Próximo item sugerido | **1)** Disparo em massa `site-launch` (98) → `site-tutorial` — aguarda autorização do Douglas. **2)** Planilha de pendências e PM-008 + PM-004 (decisão do dono; não reconferidos em 15/12). **3)** Administradores: responder mensagens 13 e 14 e reenviar as respostas 12 e 15. |
+| Bloqueios ativos | Nenhum técnico. |
 | Ambiente | Produção em `https://www.batuara.org.br/`; .NET 10; WhatsApp pela API oficial da Meta (`WhatsApp__Provider=MetaCloud`); aviso de pendências diário às 19h funcionando. |
 | Riscos | Migration nova precisa ser aditiva (a imagem nova sobe antes de migrar e o rollback não reverte o banco). Build ARM64 sob QEMU pode cair com `Illegal instruction`: rodar de novo os jobs que falharam. Disparo `site-launch` é Marketing (custo por mensagem). |
 
@@ -286,7 +286,7 @@ Sugestão: mensagem 2 no dia seguinte (ou algumas horas depois), para quem não 
 - **Problema relatado:** visitante não recebeu a resposta enviada pelo Admin. **Causa:** o visitante só escreve pelo site, então não existe janela de 24h do WhatsApp; a Meta aceitava o texto livre (HTTP 200) e falhava depois (erro 131047).
 - **Corrigido (`3734942`, `a0e206c`, `adb4183`):** fora da janela a resposta vai por modelo aprovado; status de entrega gravado pelo webhook e exibido no Admin (falha reabre a mensagem como não lida); prévia "como o visitante vai receber"; limite de caracteres = 1024 menos o texto fixo do modelo. Validado em produção em 14/12 (envios Lidos/Entregues). 188 testes de backend.
 - **Deploy (`32dc59e`, `d7af295`):** a API tem o modo `--migrate-only`, usado pelo `MIGRATE_CMD` do wrapper da OCI (`/etc/oci-deploy/projects/batuara-{net,stg}.conf`, configurado no servidor, fora do git). O banco de staging foi inicializado com o schema de produção, porque a cadeia de migrations não roda a partir de banco vazio. `deploy-rolling.sh` é o fluxo antigo (v1).
-- **Falta: ligar o modelo novo depois da aprovação.** No `.env.production` do servidor: `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_NAME=casa_contact_reply_v2` e `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_INCLUDES_NAME=true`, e recriar o container da API. **Atenção:** o checkout em `/var/www/batuara_net/Batuara.net` está parado em `356c3a8`, então o `scripts/docker/docker-compose.oci.yml` de lá ainda não repassa essas variáveis; atualizar antes, preservando o `.env.production` alterado localmente. O texto dos dois modelos está espelhado em `WhatsAppCloudApiService.GetContactReplyTemplate`: mudar na Meta exige mudar ali.
+- **Modelo novo no ar (15/12):** `casa_contact_reply_v2` aprovado na Meta (Utilidade) e ligado em produção: `.env.production` do servidor com `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_NAME=casa_contact_reply_v2` e `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_INCLUDES_NAME=true`; `docker-compose.oci.yml` do servidor atualizado só nesse arquivo (backups `*.bak-20261215`); só a API foi recriada, mesma imagem. O checkout em `/var/www/batuara_net/Batuara.net` continua parado em `356c3a8` (o deploy não faz `git pull`): esses ajustes vivem fora do git, então **mudança futura no compose OCI precisa ser copiada para o servidor**. O staging segue no modelo antigo (default). Teste do dono: ficou bom. O texto dos dois modelos está espelhado em `WhatsAppCloudApiService.GetContactReplyTemplate`: mudar na Meta exige mudar ali.
 - **Mensagens (administradores):** ids 13 e 14 lidas e ainda "Novas"; ids 8 e 9 "Em andamento". As respostas dos ids 12 (23/10) e 15 (10/11) podem não ter chegado (sem status na época): vale reenviar ou confirmar.
 - **Campanha site liberado:** continua com apenas os 2 envios de teste (24/11).
 
@@ -404,7 +404,7 @@ Sugestão: mensagem 2 no dia seguinte (ou algumas horas depois), para quem não 
 ### 2026-12-15 (respostas de contato pelo WhatsApp e migrations no deploy v2)
 
 - Resposta do Admin fora da janela de 24h vai por modelo aprovado (`3734942`); status de entrega, modelo com nome e contador (`a0e206c`); prévia e limite por modelo (`adb4183`).
-- Modelo `casa_contact_reply_v2` (resposta em parágrafo próprio, com o nome do visitante) enviado à Meta em 14/12, em análise.
+- Modelo `casa_contact_reply_v2` (resposta em parágrafo próprio, com o nome do visitante): enviado à Meta em 14/12, aprovado e ligado em produção em 15/12.
 - Deploy v2 aplica migrations pelo modo `--migrate-only` (`32dc59e`); `Microsoft.Bcl.Cryptography` fixado em 10.0.16 (`774457d`).
 
 ### 2026-11-25 (rework do Dashboard + log de atividades real + edição inline no grid)
