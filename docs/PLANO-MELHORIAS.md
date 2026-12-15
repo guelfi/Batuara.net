@@ -210,13 +210,13 @@ Revisão completa realizada em **2026-10-22** após a migração Meta Cloud API.
 
 | Campo | Valor |
 |-------|-------|
-| Data | 2026-11-25 (ver o handoff de 25/11 abaixo) |
-| Branch | `master`, sincronizada com o remoto; último commit em produção: `1d9b6e6` (fix Resumo Rápido + cards 3-por-linha). Série de dashboards em prod: `e23ec69`, `7162704`, `a8a264b`, `1d9b6e6`; edição inline do grid de filhos `4917136`/`ab7b3f0`/`8dcc456` também em prod. |
-| Em andamento (`doing`) | **PM-046/PM-047 — disparo em massa aguardando autorização do Douglas** (98 restantes do `site-launch` + `site-tutorial` depois; teste allowlist já confirmado recebido pelo dono). PM-025 com fase 5 opcional pendente (fim da fila). |
-| Próximo item sugerido | **1)** Disparo em massa `site-launch` (98) → `site-tutorial` — **aguarda autorização do Douglas** (teste allowlist já confirmado recebido pelo dono). **2)** Douglas responde a planilha de pendências (12 números do grupo sem nome, identidade Viviane, confirmação de 13 inativados) → cruzar e aplicar no banco. **3)** PM-008 + PM-004 (decisão do dono). |
-| Bloqueios ativos | Nenhum técnico. **Pendências de dados:** planilha `pendencias-filhos-batuara` (Drive, ID `1xqSXDYeJrA9aoi_b-rhmqYEdxlEH3JBWFklI99Ai4ZY`) compartilhada só com Douglas (`dmoraes.dias@gmail.com`, editor). Mensagem da Renata Nadur (id 16) segue não lida — o digest agora a relembra todo dia 19h até a leitura. |
-| Ambiente | Produção em `https://www.batuara.org.br/`; .NET 10; lembretes WhatsApp desligados; Swagger público por decisão. OCI: 2 OCPU / 12 GB / 100 GB, Ubuntu 22.04.5, 38 containers. **Banco: 140 cadastros, 100 ativos, 100% com celular, 100 com opt-in** (prod = local, sincronizados). **Stack Docker local** `batuara-net-local-*` no ar (`docker-compose.local.yml`, nginx :8081, admin em `/batuara-admin/`) — loop rápido de validação antes do push; banco local usa schema `batuara` (tabelas `batuara."X"`), user `batuara_user`, db `batuara_db`. |
-| Riscos | Disparo em massa `site-launch` é Marketing (custo por mensagem, ~98 destinatários); idempotência garantida por `MemberBroadcastDeliveries` (índice único parcial em `Status='Sent'`). Logs da API em volume `batuara-api-logs`; chaves do Data Protection sem criptografia em repouso; teste Jest do Admin quebrado (`TextEncoder`); majors pendentes (FluentValidation 12, Swashbuckle 10, FluentAssertions 8). Drive: rclone atinge cota de API com facilidade (aguardar ~60 s); Sheets API não habilitada no projeto — conteúdo da planilha se atualiza via `files.update` de .xlsx (mantém ID/link/permissões). |
+| Data | 2026-12-15 (ver o handoff de 15/12 abaixo) |
+| Branch | `master`, sincronizada com o remoto; último código em produção: `adb4183` (prévia da resposta no Admin). Deploy v2 (GHCR + wrapper, staging → produção) aplica migrations sozinho. |
+| Em andamento (`doing`) | **Modelo `casa_contact_reply_v2` em análise na Meta** (enviado em 14/12). Até aprovar, as respostas saem pelo `casa_contact_reply`. |
+| Próximo item sugerido | **1)** Conferir a aprovação do `v2` e ligar no servidor (passos no handoff de 15/12). **2)** Disparo em massa `site-launch` (98) → `site-tutorial` — aguarda autorização do Douglas. **3)** Planilha de pendências e PM-008 + PM-004 (decisão do dono; não reconferidos em 15/12). |
+| Bloqueios ativos | Só a análise da Meta (externo). |
+| Ambiente | Produção em `https://www.batuara.org.br/`; .NET 10; WhatsApp pela API oficial da Meta (`WhatsApp__Provider=MetaCloud`); aviso de pendências diário às 19h funcionando. |
+| Riscos | Migration nova precisa ser aditiva (a imagem nova sobe antes de migrar e o rollback não reverte o banco). Build ARM64 sob QEMU pode cair com `Illegal instruction`: rodar de novo os jobs que falharam. Disparo `site-launch` é Marketing (custo por mensagem). |
 
 #### Frente de 26/out: templates Meta para os filhos + tutorial de acesso
 
@@ -279,6 +279,16 @@ Sugestão: mensagem 2 no dia seguinte (ou algumas horas depois), para quem não 
 - **Subir/rebuildar:** `docker compose -p batuara-net-local -f docker-compose.local.yml up -d --build api admindashboard` (env do `.env` da raiz). Admin em `http://localhost:8081/batuara-admin/` (ou IP LAN `:8081`). Rebuild completo ~20 min na 1ª vez; com cache quente vai rápido.
 - **Atalho só-frontend (segundos):** `cd src/Frontend/AdminDashboard && PUBLIC_URL=/batuara-admin REACT_APP_API_URL=/batuara-api/api INLINE_RUNTIME_CHUNK=false npm run build` → `docker cp build/. batuara-net-local-admin-dashboard:/usr/share/nginx/html/` → `docker exec batuara-net-local-nginx nginx -s reload`. **Sem `PUBLIC_URL` a página fica branca** (assets saem em `/admin/` e o nginx não tem esse location). PublicWebsite: mesma receita com `PUBLIC_URL=/batuara-public` e API `/batuara-api/api`.
 - **Gotchas:** (a) o nginx resolve o IP dos containers só na subida — após recriar api/admin, `docker restart batuara-net-local-nginx` ou dá 502; (b) se um container ficar em estado `Created` (crash no meio do `up`), `docker start <nome>`; (c) API local roda com `ASPNETCORE_ENVIRONMENT=Development` → `MigrateAsync` automático no startup; (d) banco local tem **schema `batuara`** — `\dt` no `public` retorna vazio; usar `batuara."Tabela"`; (e) rota da API é `/batuara-api/api/...` (ex.: `/batuara-api/api/public/contact-messages`), não `/api/`.
+
+### Handoff — 2026-12-15 (respostas do Admin que não chegavam; deploy v2 aplica migrations)
+
+- **Agente/dev:** Claude Code com Marco Guelfi.
+- **Problema relatado:** visitante não recebeu a resposta enviada pelo Admin. **Causa:** o visitante só escreve pelo site, então não existe janela de 24h do WhatsApp; a Meta aceitava o texto livre (HTTP 200) e falhava depois (erro 131047).
+- **Corrigido (`3734942`, `a0e206c`, `adb4183`):** fora da janela a resposta vai por modelo aprovado; status de entrega gravado pelo webhook e exibido no Admin (falha reabre a mensagem como não lida); prévia "como o visitante vai receber"; limite de caracteres = 1024 menos o texto fixo do modelo. Validado em produção em 14/12 (envios Lidos/Entregues). 188 testes de backend.
+- **Deploy (`32dc59e`, `d7af295`):** a API tem o modo `--migrate-only`, usado pelo `MIGRATE_CMD` do wrapper da OCI (`/etc/oci-deploy/projects/batuara-{net,stg}.conf`, configurado no servidor, fora do git). O banco de staging foi inicializado com o schema de produção, porque a cadeia de migrations não roda a partir de banco vazio. `deploy-rolling.sh` é o fluxo antigo (v1).
+- **Falta: ligar o modelo novo depois da aprovação.** No `.env.production` do servidor: `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_NAME=casa_contact_reply_v2` e `WHATSAPP_CONTACT_RESPONSE_TEMPLATE_INCLUDES_NAME=true`, e recriar o container da API. **Atenção:** o checkout em `/var/www/batuara_net/Batuara.net` está parado em `356c3a8`, então o `scripts/docker/docker-compose.oci.yml` de lá ainda não repassa essas variáveis; atualizar antes, preservando o `.env.production` alterado localmente. O texto dos dois modelos está espelhado em `WhatsAppCloudApiService.GetContactReplyTemplate`: mudar na Meta exige mudar ali.
+- **Mensagens (administradores):** ids 13 e 14 lidas e ainda "Novas"; ids 8 e 9 "Em andamento". As respostas dos ids 12 (23/10) e 15 (10/11) podem não ter chegado (sem status na época): vale reenviar ou confirmar.
+- **Campanha site liberado:** continua com apenas os 2 envios de teste (24/11).
 
 ### Handoff — 2026-11-25 (rework do Dashboard: cards, log de atividades real, edição inline no grid)
 
@@ -390,6 +400,12 @@ Sugestão: mensagem 2 no dia seguinte (ou algumas horas depois), para quem não 
 ---
 
 ## 7. Changelog deste plano
+
+### 2026-12-15 (respostas de contato pelo WhatsApp e migrations no deploy v2)
+
+- Resposta do Admin fora da janela de 24h vai por modelo aprovado (`3734942`); status de entrega, modelo com nome e contador (`a0e206c`); prévia e limite por modelo (`adb4183`).
+- Modelo `casa_contact_reply_v2` (resposta em parágrafo próprio, com o nome do visitante) enviado à Meta em 14/12, em análise.
+- Deploy v2 aplica migrations pelo modo `--migrate-only` (`32dc59e`); `Microsoft.Bcl.Cryptography` fixado em 10.0.16 (`774457d`).
 
 ### 2026-11-25 (rework do Dashboard + log de atividades real + edição inline no grid)
 
