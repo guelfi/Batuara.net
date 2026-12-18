@@ -323,7 +323,7 @@ Se você alterar:
 
 ### 10.3 Estado de Handoff Atual
 
-> **O handoff vigente é o §6 de [`docs/PLANO-MELHORIAS.md`](docs/PLANO-MELHORIAS.md)** (última atualização **2026-12-15**: respostas de contato por modelo da Meta com status de entrega e prévia no Admin; `casa_contact_reply_v2` aprovado e em produção; deploy v2 aplica migrations com `--migrate-only`). Espelho para outras ferramentas no ai-memory (`notes/handoff-2026-12-15-*`). O resumo abaixo é o da sessão de 2026-07-08, mantido como histórico.
+> **O handoff vigente é o §6 de [`docs/PLANO-MELHORIAS.md`](docs/PLANO-MELHORIAS.md)** (última atualização **2026-12-18**; frente de contato fechada em 15/12: respostas de contato por modelo da Meta com status de entrega e prévia no Admin; `casa_contact_reply_v2` aprovado e em produção; deploy v2 aplica migrations com `--migrate-only`). Espelho para outras ferramentas no ai-memory (`notes/handoff-2026-12-15-*`). O resumo abaixo é o da sessão de 2026-07-08, mantido como histórico.
 
 #### Sessão 2026-07-08 (histórico)
 
