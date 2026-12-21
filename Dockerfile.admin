@@ -50,6 +50,14 @@ RUN echo "=== COPIANDO ASSETS CRÍTICOS ===" && \
 # Estágio de produção
 FROM nginx:stable-alpine
 
+# Mude APK_REFRESH para forçar novo apk upgrade quando o cache de build segurar pacotes vulneráveis
+ARG APK_REFRESH=2026-12-21
+RUN echo "apk refresh: ${APK_REFRESH}" \
+    && cp -a /etc/nginx /tmp/nginx-orig \
+    && apk upgrade --no-cache \
+    && rm -rf /etc/nginx && mv /tmp/nginx-orig /etc/nginx \
+    && mkdir -p /run/nginx
+
 # Copia arquivos buildados
 COPY --from=build /app/build /usr/share/nginx/html
 
